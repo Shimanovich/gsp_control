@@ -109,6 +109,8 @@ private slots:
     void onSecondChannelToggled(bool checked);
     void updateSecondChannelOption();
     void onCtrlChannelChanged(int index);
+    void onMdplOptionChanged();
+    void applyMdplOptionsToUi(const QString& channel);
     void startStopChannel(const QString& channel, bool start);
     void updateChannelStatsLabels();
     void onTrackStartClicked();

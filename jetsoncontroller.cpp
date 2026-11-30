@@ -63,6 +63,10 @@ bool JetsonController::loadSettings(const QString& iniPath)
     m_tvBitrate = s.value("Jetson/tv_bitrate", m_defaultBitrate).toInt();
     m_tpvResolut = s.value("Jetson/tpv_resolut", "SD1").toString();
     m_tpvBitrate = s.value("Jetson/tpv_bitrate", 1000000).toInt();
+    m_tvRateControl = s.value("Jetson/tv_rate_control", 1).toInt() != 0;
+    m_tvErrorCorrection = s.value("Jetson/tv_error_correction", 1).toInt() != 0;
+    m_tpvRateControl = s.value("Jetson/tpv_rate_control", 1).toInt() != 0;
+    m_tpvErrorCorrection = s.value("Jetson/tpv_error_correction", 1).toInt() != 0;
     // play_port в команде play: каждому каналу свой порт из [Video]
     // TV  <- Video/tv_port (fallback: Video/port, Jetson/play_port)
     // TPV <- Video/tpv_port
@@ -214,15 +218,37 @@ bool JetsonController::sendStop(const QString& channel)
     return sendPacket(JEPProtocol::pack(json, JEP_HD::MDPL));
 }
 
-bool JetsonController::sendSet(int bitrate, const QString& resolut, const QString& channel)
+bool JetsonController::sendSet(int bitrate, const QString& resolut, const QString& channel,
+                               int rateControl, int errorCorrection)
 {
     QJsonObject o;
     o.insert(QStringLiteral("command"), QStringLiteral("set"));
     o.insert(QStringLiteral("bitrate"), bitrate);
     o.insert(QStringLiteral("resolut"), resolut);
     o.insert(QStringLiteral("channel"), channel);
+    o.insert(QStringLiteral("rate_control"), rateControl ? 1 : 0);
+    o.insert(QStringLiteral("error_correction"), errorCorrection ? 1 : 0);
     const QByteArray json = QJsonDocument(o).toJson(QJsonDocument::Compact);
     return sendPacket(JEPProtocol::pack(json, JEP_HD::MDPL));
+}
+
+void JetsonController::setChannelOptions(const QString& channel, bool rateControl, bool errorCorrection)
+{
+    const bool tpv = channel.compare(QLatin1String("TPV"), Qt::CaseInsensitive) == 0;
+    if (tpv) {
+        m_tpvRateControl = rateControl;
+        m_tpvErrorCorrection = errorCorrection;
+    } else {
+        m_tvRateControl = rateControl;
+        m_tvErrorCorrection = errorCorrection;
+    }
+    if (m_iniPath.isEmpty())
+        return;
+    QSettings s(m_iniPath, QSettings::IniFormat);
+    const QString p = tpv ? QStringLiteral("tpv") : QStringLiteral("tv");
+    s.setValue(QStringLiteral("Jetson/%1_rate_control").arg(p), rateControl ? 1 : 0);
+    s.setValue(QStringLiteral("Jetson/%1_error_correction").arg(p), errorCorrection ? 1 : 0);
+    s.sync();
 }
 
 QByteArray JetsonController::pidInvJsonFields() const

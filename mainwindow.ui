@@ -880,6 +880,36 @@ QSpinBox, QComboBox { min-height: 20px; font-size: 9pt; padding: 0 2px; }</strin
             </layout>
            </item>
            <item>
+            <layout class="QHBoxLayout" name="horizontalLayoutMdplOpts">
+             <item>
+              <widget class="QCheckBox" name="checkRateControl">
+               <property name="text">
+                <string>RC</string>
+               </property>
+               <property name="checked">
+                <bool>true</bool>
+               </property>
+               <property name="toolTip">
+                <string>rate_control для выбранного канала</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QCheckBox" name="checkErrorCorrection">
+               <property name="text">
+                <string>FEC</string>
+               </property>
+               <property name="checked">
+                <bool>true</bool>
+               </property>
+               <property name="toolTip">
+                <string>error_correction для выбранного канала</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+           <item>
             <widget class="QLabel" name="labelJetsonStatus">
              <property name="text">
               <string>JEP: —</string>

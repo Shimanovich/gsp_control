@@ -58,6 +58,11 @@ public:
     int defaultBitrate() const { return m_defaultBitrate; }
     QString tvResolut() const { return m_tvResolut; }
     int tvBitrate() const { return m_tvBitrate; }
+    bool tvRateControl() const { return m_tvRateControl; }
+    bool tvErrorCorrection() const { return m_tvErrorCorrection; }
+    bool tpvRateControl() const { return m_tpvRateControl; }
+    bool tpvErrorCorrection() const { return m_tpvErrorCorrection; }
+    void setChannelOptions(const QString& channel, bool rateControl, bool errorCorrection);
     QString tpvResolut() const { return m_tpvResolut; }
     int tpvBitrate() const { return m_tpvBitrate; }
     int tvPlayPort() const { return m_tvPlayPort; }
@@ -75,7 +80,8 @@ public:
 
     bool sendPlay(const QString& playIp, int playPort, const QString& channel = QStringLiteral("TV"));
     bool sendStop(const QString& channel = QStringLiteral("TV"));
-    bool sendSet(int bitrate, const QString& resolut, const QString& channel = QStringLiteral("TV"));
+    bool sendSet(int bitrate, const QString& resolut, const QString& channel,
+                 int rateControl, int errorCorrection);
     bool sendTrackSet(int trackCmd, const QString& videoChannel, int strobX, int strobY, int strobW, int strobH);
     bool sendStrobePos(int strobX, int strobY);
     bool sendPidSet();
@@ -125,6 +131,10 @@ private:
     int m_tvBitrate = 6000000;
     QString m_tpvResolut = QStringLiteral("SD1");
     int m_tpvBitrate = 4000000;
+    bool m_tvRateControl = true;
+    bool m_tvErrorCorrection = true;
+    bool m_tpvRateControl = true;
+    bool m_tpvErrorCorrection = true;
     int m_tvPlayPort = 5400;
     int m_tpvPlayPort = 5402;
     QString m_displayChannel = QStringLiteral("TV");

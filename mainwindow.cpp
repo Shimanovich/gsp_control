@@ -174,6 +174,10 @@ MainWindow::MainWindow(QWidget *parent)
     if (ui->btnChannelTpv)
         connect(ui->btnChannelTpv, &QPushButton::toggled, this, &MainWindow::onChannelTpvToggled);
     connect(ui->btnJetsonSet,  &QPushButton::clicked, this, &MainWindow::onJetsonSetClicked);
+    if (ui->checkRateControl)
+        connect(ui->checkRateControl, &QCheckBox::toggled, this, &MainWindow::onMdplOptionChanged);
+    if (ui->checkErrorCorrection)
+        connect(ui->checkErrorCorrection, &QCheckBox::toggled, this, &MainWindow::onMdplOptionChanged);
     if (ui->btnDisplayChannel)
         connect(ui->btnDisplayChannel, &QPushButton::clicked, this, &MainWindow::onDisplayChannelClicked);
     if (ui->checkSecondChannel)
@@ -1904,7 +1908,9 @@ void MainWindow::onJetsonSetClicked()
     QString res = ui->comboResolut->currentText();
     if (channel == "TPV")
         res = QStringLiteral("SD1"); // тепловизор только SD1 640x512
-    if (!m_jetson->sendSet(bitrate, res, channel)) {
+    const int rateControl = (ui->checkRateControl && ui->checkRateControl->isChecked()) ? 1 : 0;
+    const int errorCorrection = (ui->checkErrorCorrection && ui->checkErrorCorrection->isChecked()) ? 1 : 0;
+    if (!m_jetson->sendSet(bitrate, res, channel, rateControl, errorCorrection)) {
         ui->labelJetsonStatus->setText("JEP: ошибка установки");
         ui->labelJetsonStatus->setStyleSheet("color: red;");
         return;
@@ -1951,6 +1957,34 @@ void MainWindow::onCtrlChannelChanged(int /*index*/)
         }
         ui->comboBitrate->setCurrentIndex(bestIdx);
     }
+    applyMdplOptionsToUi(channel);
+}
+
+void MainWindow::applyMdplOptionsToUi(const QString& channel)
+{
+    if (!m_jetson)
+        return;
+    const bool tpv = channel.compare(QLatin1String("TPV"), Qt::CaseInsensitive) == 0;
+    const bool rc = tpv ? m_jetson->tpvRateControl() : m_jetson->tvRateControl();
+    const bool fec = tpv ? m_jetson->tpvErrorCorrection() : m_jetson->tvErrorCorrection();
+    if (ui->checkRateControl) {
+        QSignalBlocker b(ui->checkRateControl);
+        ui->checkRateControl->setChecked(rc);
+    }
+    if (ui->checkErrorCorrection) {
+        QSignalBlocker b(ui->checkErrorCorrection);
+        ui->checkErrorCorrection->setChecked(fec);
+    }
+}
+
+void MainWindow::onMdplOptionChanged()
+{
+    if (!m_jetson)
+        return;
+    const QString channel = ui->comboCtrlChannel ? ui->comboCtrlChannel->currentText() : QStringLiteral("TV");
+    m_jetson->setChannelOptions(channel,
+                                ui->checkRateControl && ui->checkRateControl->isChecked(),
+                                ui->checkErrorCorrection && ui->checkErrorCorrection->isChecked());
 }
 
 udpDec* MainWindow::displayedDecoder() const
