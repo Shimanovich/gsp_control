@@ -62,7 +62,7 @@ bool JetsonController::loadSettings(const QString& iniPath)
     m_tvResolut = s.value("Jetson/tv_resolut", m_defaultResolut).toString();
     m_tvBitrate = s.value("Jetson/tv_bitrate", m_defaultBitrate).toInt();
     m_tpvResolut = s.value("Jetson/tpv_resolut", "SD1").toString();
-    m_tpvBitrate = s.value("Jetson/tpv_bitrate", 4000000).toInt();
+    m_tpvBitrate = s.value("Jetson/tpv_bitrate", 1000000).toInt();
     // play_port в команде play: каждому каналу свой порт из [Video]
     // TV  <- Video/tv_port (fallback: Video/port, Jetson/play_port)
     // TPV <- Video/tpv_port
@@ -237,6 +237,25 @@ QByteArray JetsonController::pidInvJsonFields() const
            QByteArrayLiteral(",\"INV_EL\":") + QByteArray::number(m_pid.invEl);
 }
 
+QByteArray JetsonController::pidInvJsonFieldsFor(const QString& channel) const
+{
+    // ТПВ на экране не перевёрнут, ТВ перевёрнут на 180°. Относительно ТВ обе оси ТПВ инверсны.
+    int invAz = m_pid.invAz;
+    int invEl = m_pid.invEl;
+    if (channel.compare(QLatin1String("TPV"), Qt::CaseInsensitive) == 0) {
+        invAz = -invAz;
+        invEl = -invEl;
+    }
+    return QByteArrayLiteral("\"PID_X_P\":") + jsonPidNumber(m_pid.pidXp) +
+           QByteArrayLiteral(",\"PID_X_I\":") + jsonPidNumber(m_pid.pidXi) +
+           QByteArrayLiteral(",\"PID_X_D\":") + jsonPidNumber(m_pid.pidXd) +
+           QByteArrayLiteral(",\"PID_Y_P\":") + jsonPidNumber(m_pid.pidYp) +
+           QByteArrayLiteral(",\"PID_Y_I\":") + jsonPidNumber(m_pid.pidYi) +
+           QByteArrayLiteral(",\"PID_Y_D\":") + jsonPidNumber(m_pid.pidYd) +
+           QByteArrayLiteral(",\"INV_AZ\":") + QByteArray::number(invAz) +
+           QByteArrayLiteral(",\"INV_EL\":") + QByteArray::number(invEl);
+}
+
 void JetsonController::setTrackingParams(const TrackingParams& params)
 {
     m_pid = params;
@@ -260,20 +279,22 @@ bool JetsonController::saveTrackingParams(const QString& iniPath) const
     return s.status() == QSettings::NoError;
 }
 
-bool JetsonController::sendTrackSet(int trackCmd, int videoChannel,
+bool JetsonController::sendTrackSet(int trackCmd, const QString& videoChannel,
                                     int strobX, int strobY, int strobW, int strobH)
 {
     // QJsonDocument в Qt 5 сортирует ключи по алфавиту.
     // Сервер CAPT ожидает фиксированный порядок полей протокола.
+    const QByteArray ch = (videoChannel.compare(QLatin1String("TPV"), Qt::CaseInsensitive) == 0)
+                              ? QByteArrayLiteral("TPV") : QByteArrayLiteral("TV");
     const QByteArray json =
             QByteArrayLiteral("{\"command\":\"set\","
                               "\"TRACK_CMD\":") + QByteArray::number(trackCmd) +
-            QByteArrayLiteral(",\"VIDEO_CHANEL\":") + QByteArray::number(videoChannel) +
+            QByteArrayLiteral(",\"VIDEO_CHANEL\":\"") + ch + QByteArrayLiteral("\"") +
             QByteArrayLiteral(",\"STROB_X_POS\":") + QByteArray::number(strobX) +
             QByteArrayLiteral(",\"STROB_Y_POS\":") + QByteArray::number(strobY) +
             QByteArrayLiteral(",\"STROB_X_SZ\":") + QByteArray::number(strobW) +
             QByteArrayLiteral(",\"STROB_Y_SZ\":") + QByteArray::number(strobH) +
-            QByteArrayLiteral(",") + pidInvJsonFields() +
+            QByteArrayLiteral(",") + pidInvJsonFieldsFor(QString::fromLatin1(ch)) +
             QByteArrayLiteral("}");
 
     const bool ok = sendPacket(JEPProtocol::pack(json, JEP_HD::CAPT));
@@ -409,7 +430,13 @@ void JetsonController::handlePacket(const QByteArray& packet)
     if (stat == QLatin1String("get_set") || obj.contains(QStringLiteral("TRACK_STATUS"))) {
         CaptState st;
         st.trackStatus  = obj.value(QStringLiteral("TRACK_STATUS")).toInt();
-        st.videoChannel = obj.value(QStringLiteral("VIDEO_CHANEL")).toInt();
+        const QJsonValue ch = obj.value(QStringLiteral("VIDEO_CHANEL"));
+        if (ch.isString())
+            st.videoChannel = ch.toString().toUpper();
+        else if (ch.toInt() == 2)
+            st.videoChannel = QStringLiteral("TPV");
+        else
+            st.videoChannel = QStringLiteral("TV");
         st.strobXPos    = obj.value(QStringLiteral("STROB_X_POS")).toInt();
         st.strobYPos    = obj.value(QStringLiteral("STROB_Y_POS")).toInt();
         st.strobXSz     = obj.value(QStringLiteral("STROB_X_SZ")).toInt();

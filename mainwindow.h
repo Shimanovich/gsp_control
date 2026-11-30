@@ -288,6 +288,7 @@ private:
                            int capX, int capY, int strobeW, int strobeH);
 
     void applyJetsonUiDefaults();
+    void fillBitrateCombo(bool isTpv);
     void sendTrackCommand(int trackCmd);
     void sendTrackAt(int trackCmd, int strobX, int strobY, int strobW, int strobH);
     void sendConvergeStep();

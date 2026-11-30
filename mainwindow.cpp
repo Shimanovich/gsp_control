@@ -10,6 +10,7 @@
 #include <QSettings>
 #include <QSignalBlocker>
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
 #include <QPainter>
@@ -1470,8 +1471,8 @@ void MainWindow::onVideoTimer()
         painter.setBrush(QColor(0, 255, 0, 220));
         painter.drawEllipse(QPoint(cx, cy), 2, 2);
 
-        // Область стартового строба: только TV, всегда. Размер — из полей панели.
-        if (m_displayChannel != "TPV" && srcW > 0 && srcH > 0
+        // Область стартового строба: TV и TPV. Размер — из полей панели.
+        if (srcW > 0 && srcH > 0
             && ui->checkStrobePreview && ui->checkStrobePreview->isChecked()
             && ui->spinStrobeW && ui->spinStrobeH) {
             const int sw = qMax(8, ui->spinStrobeW->value());
@@ -1577,6 +1578,41 @@ void MainWindow::drawCaptureStrobe(QPainter& painter, const QSize& pixSize,
     painter.drawEllipse(QPoint(x, y), 2, 2);
 }
 
+void MainWindow::fillBitrateCombo(bool isTpv)
+{
+    if (!ui->comboBitrate)
+        return;
+    const int current = ui->comboBitrate->currentData().toInt();
+    QSignalBlocker b(ui->comboBitrate);
+    ui->comboBitrate->clear();
+    if (isTpv) {
+        const struct { const char* label; int bps; } list[] = {
+            {"0.3 Мбит/с", 300000},
+            {"0.5 Мбит/с", 500000},
+            {"0.8 Мбит/с", 800000},
+            {"1.0 Мбит/с", 1000000},
+            {"1.5 Мбит/с", 1500000},
+            {"2.0 Мбит/с", 2000000},
+        };
+        for (const auto& it : list)
+            ui->comboBitrate->addItem(QString::fromUtf8(it.label), it.bps);
+        ui->comboBitrate->setToolTip(QStringLiteral("Битрейт тепловизора, Мбит/с"));
+    } else {
+        const int mbpsList[] = {1, 2, 3, 4, 6, 8, 10, 12, 15, 20};
+        for (int mbps : mbpsList)
+            ui->comboBitrate->addItem(QString("%1 Мбит/с").arg(mbps), mbps * 1000000);
+        ui->comboBitrate->setToolTip(QStringLiteral("Битрейт ТВ, Мбит/с"));
+    }
+    // восстановить ближайшее, если значение ещё в списке
+    int best = 0, bestDiff = INT_MAX;
+    for (int i = 0; i < ui->comboBitrate->count(); ++i) {
+        const int d = qAbs(ui->comboBitrate->itemData(i).toInt() - current);
+        if (d < bestDiff) { bestDiff = d; best = i; }
+    }
+    if (current > 0)
+        ui->comboBitrate->setCurrentIndex(best);
+}
+
 void MainWindow::applyJetsonUiDefaults()
 {
     if (!m_jetson)
@@ -1594,12 +1630,7 @@ void MainWindow::applyJetsonUiDefaults()
     const int resIdx = ui->comboResolut->findText(res);
     ui->comboResolut->setCurrentIndex(resIdx >= 0 ? resIdx : 1);
 
-    if (ui->comboBitrate->count() == 0) {
-        const int mbpsList[] = {1, 2, 3, 4, 6, 8, 10, 12, 15, 20};
-        for (int mbps : mbpsList) {
-            ui->comboBitrate->addItem(QString("%1 Мбит/с").arg(mbps), mbps * 1000000);
-        }
-    }
+    fillBitrateCombo(false);
     const int defaultBps = m_jetson->defaultBitrate();
     int bestIdx = 3; // 4 Мбит/с
     int bestDiff = INT_MAX;
@@ -1656,12 +1687,9 @@ void MainWindow::sendTrackAt(int trackCmd, int strobX, int strobY, int strobW, i
         return;
     }
 
-    // Слежение доступно только для видимого канала (TV)
-    if (m_displayChannel == "TPV" && trackCmd != 0) {
-        ui->statusBar->showMessage(QStringLiteral("Слежение доступно только для канала TV"), 2000);
-        return;
-    }
-    const int channel = 1; // всегда TV для CAPT
+    // Канал слежения — тот, что сейчас на панели: "TV" или "TPV".
+    const QString channel = (m_displayChannel == QLatin1String("TPV"))
+                                ? QStringLiteral("TPV") : QStringLiteral("TV");
     strobW = qMax(8, strobW);
     strobH = qMax(8, strobH);
     if (trackCmd != 0) {
@@ -1676,8 +1704,8 @@ void MainWindow::sendTrackAt(int trackCmd, int strobX, int strobY, int strobW, i
 
     ui->labelTrackStatus->setText(trackCmd == 0
         ? QStringLiteral("Трек: выкл")
-        : QString("Трек: %1  строб %2,%3 %4x%5")
-              .arg(trackCmd).arg(strobX).arg(strobY).arg(strobW).arg(strobH));
+        : QString("Трек: %1  %2  строб %3,%4 %5x%6")
+              .arg(trackCmd).arg(channel).arg(strobX).arg(strobY).arg(strobW).arg(strobH));
     ui->statusBar->showMessage(
         QString("CAPT set cmd=%1 X=%2 Y=%3 %4x%5  кадр %6x%7")
             .arg(trackCmd).arg(strobX).arg(strobY).arg(strobW).arg(strobH)
@@ -1907,7 +1935,8 @@ void MainWindow::onCtrlChannelChanged(int /*index*/)
         }
     }
 
-    // Restore saved bitrate for the channel
+    // Свой набор битрейтов у каждого канала
+    fillBitrateCombo(isTpv);
     if (m_jetson && ui->comboBitrate) {
         const int targetBps = isTpv ? m_jetson->tpvBitrate() : m_jetson->tvBitrate();
         int bestIdx = 0;

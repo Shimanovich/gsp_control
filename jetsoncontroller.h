@@ -12,7 +12,7 @@
 struct CaptState
 {
     int trackStatus = 0;     // 0 = off
-    int videoChannel = 0;    // 1 = TV, 2 = thermal
+    QString videoChannel;    // "TV" / "TPV"
     int strobXPos = 0;       // 0 = center of frame
     int strobYPos = 0;
     int strobXSz = 0;
@@ -76,7 +76,7 @@ public:
     bool sendPlay(const QString& playIp, int playPort, const QString& channel = QStringLiteral("TV"));
     bool sendStop(const QString& channel = QStringLiteral("TV"));
     bool sendSet(int bitrate, const QString& resolut, const QString& channel = QStringLiteral("TV"));
-    bool sendTrackSet(int trackCmd, int videoChannel, int strobX, int strobY, int strobW, int strobH);
+    bool sendTrackSet(int trackCmd, const QString& videoChannel, int strobX, int strobY, int strobW, int strobH);
     bool sendStrobePos(int strobX, int strobY);
     bool sendPidSet();
     bool sendGetSet();
@@ -107,6 +107,7 @@ private:
     void handlePacket(const QByteArray& packet);
     QString detectLocalIp() const;
     QByteArray pidInvJsonFields() const;
+    QByteArray pidInvJsonFieldsFor(const QString& channel) const;
 
     QUdpSocket* m_socket = nullptr;
     QTimer* m_pollTimer = nullptr;
