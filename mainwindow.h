@@ -143,6 +143,8 @@ private:
     RangefinderController* m_rangefinder = nullptr;
     JetsonController* m_jetson = nullptr;
     QLabel* m_jetsonHwLabel = nullptr;
+    QLabel* m_syncLabel = nullptr;
+    void updateCaptureSyncLabel();
 
     // МОС status (Приложение Л)
     MocStatusDialog* m_mocDialog = nullptr;

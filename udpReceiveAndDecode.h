@@ -72,6 +72,7 @@ public:
     int incomingWidth()  const { return m_winWidth; }
     int incomingHeight() const { return m_winHeight; }
     uint64_t bytesReceived() const { return m_bytesReceived.load(); }
+    bool captureTimeMs(uint64_t& out) const;
 
 signals:
     void incomingResolutionChanged(int width, int height);
@@ -91,6 +92,8 @@ private:
     uint16_t m_seiCapW = 0;
     uint16_t m_seiCapH = 0;
     bool     m_seiCapValid = false;
+    std::atomic<uint64_t> m_captureTimeMs{0};
+    std::atomic<bool>     m_hasCaptureTime{false};
 
     std::atomic<bool> m_active{true};
     std::atomic<bool> m_enable{false};

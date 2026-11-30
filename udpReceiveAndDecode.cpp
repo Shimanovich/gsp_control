@@ -41,6 +41,14 @@ int  sockErr() { return errno; }
 
 } // namespace
 
+bool udpDec::captureTimeMs(uint64_t& out) const
+{
+    if (!m_hasCaptureTime.load(std::memory_order_relaxed))
+        return false;
+    out = m_captureTimeMs.load(std::memory_order_relaxed);
+    return true;
+}
+
 bool udpDec::isUsableCaptureXY(uint16_t x, uint16_t y)
 {
     return x != 0x0000 && x != 0xFFFF && y != 0x0000 && y != 0xFFFF;
@@ -62,6 +70,14 @@ void udpDec::tryParseSeiTime(const uint8_t* data, int size)
             continue;
 
         const uint8_t* fields = data + i + kSeiTimeSigLen;
+        // fields: capture_time u64 BE, processing_time u64 BE, frame u32, x/y/w/h u16
+        const uint64_t capMs =
+            (uint64_t(fields[0]) << 56) | (uint64_t(fields[1]) << 48) |
+            (uint64_t(fields[2]) << 40) | (uint64_t(fields[3]) << 32) |
+            (uint64_t(fields[4]) << 24) | (uint64_t(fields[5]) << 16) |
+            (uint64_t(fields[6]) << 8)  |  uint64_t(fields[7]);
+        m_captureTimeMs.store(capMs, std::memory_order_relaxed);
+        m_hasCaptureTime.store(true, std::memory_order_relaxed);
         const uint16_t x = rd_be16(fields + 20);
         const uint16_t y = rd_be16(fields + 22);
         const uint16_t w = rd_be16(fields + 24);

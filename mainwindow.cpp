@@ -93,6 +93,9 @@ MainWindow::MainWindow(QWidget *parent)
             h->insertWidget(0, scroll);
         }
     }
+    m_syncLabel = new QLabel(this);
+    m_syncLabel->setMinimumWidth(110);
+    ui->statusBar->addPermanentWidget(m_syncLabel);
     m_jetsonHwLabel = new QLabel(QStringLiteral("Jetson: —"), this);
     m_jetsonHwLabel->setMinimumWidth(220);
     ui->statusBar->addPermanentWidget(m_jetsonHwLabel);
@@ -1381,6 +1384,7 @@ void MainWindow::onVideoTimer()
 {
     updateVideoRate();
     updateChannelRates();
+    updateCaptureSyncLabel();
     updateSecondFrame();
 
     AVFrame frame{};
@@ -2382,6 +2386,23 @@ void MainWindow::onMdplStatus(const QString& stat)
 {
     ui->labelJetsonStatus->setText(QString("JEP: %1").arg(stat));
     ui->labelJetsonStatus->setStyleSheet("color: green;");
+}
+
+void MainWindow::updateCaptureSyncLabel()
+{
+    if (!m_syncLabel)
+        return;
+    const bool both = m_tvStreamActive && m_tpvStreamActive && m_videoDec && m_videoDec2;
+    uint64_t tvMs = 0, tpvMs = 0;
+    if (!both || !m_videoDec->captureTimeMs(tvMs) || !m_videoDec2->captureTimeMs(tpvMs)) {
+        m_syncLabel->clear();
+        return;
+    }
+    const int64_t diff = (tvMs >= tpvMs)
+                             ? int64_t(tvMs - tpvMs)
+                             : -int64_t(tpvMs - tvMs);
+    m_syncLabel->setText(QStringLiteral("Δt %1 мс").arg(diff));
+    m_syncLabel->setToolTip(QStringLiteral("Разница Capture time: TV − TPV"));
 }
 
 void MainWindow::onJetsonHwStatus(const JetsonHwStatus& st)
