@@ -265,7 +265,7 @@ QByteArray JetsonController::pidInvJsonFields() const
 
 QByteArray JetsonController::pidInvJsonFieldsFor(const QString& channel) const
 {
-    // ТПВ на экране не перевёрнут, ТВ перевёрнут на 180°. Относительно ТВ обе оси ТПВ инверсны.
+    // Для ТПВ инверсия относительно текущего состояния настроек: знак меняется на противоположный.
     int invAz = m_pid.invAz;
     int invEl = m_pid.invEl;
     if (channel.compare(QLatin1String("TPV"), Qt::CaseInsensitive) == 0) {
@@ -280,6 +280,16 @@ QByteArray JetsonController::pidInvJsonFieldsFor(const QString& channel) const
            QByteArrayLiteral(",\"PID_Y_D\":") + jsonPidNumber(m_pid.pidYd) +
            QByteArrayLiteral(",\"INV_AZ\":") + QByteArray::number(invAz) +
            QByteArrayLiteral(",\"INV_EL\":") + QByteArray::number(invEl);
+}
+
+void JetsonController::effectiveInv(const QString& channel, int& invAz, int& invEl) const
+{
+    invAz = m_pid.invAz;
+    invEl = m_pid.invEl;
+    if (channel.compare(QLatin1String("TPV"), Qt::CaseInsensitive) == 0) {
+        invAz = -invAz;
+        invEl = -invEl;
+    }
 }
 
 void JetsonController::setTrackingParams(const TrackingParams& params)

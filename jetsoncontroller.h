@@ -83,6 +83,7 @@ public:
     bool sendSet(int bitrate, const QString& resolut, const QString& channel,
                  int rateControl, int errorCorrection);
     bool sendTrackSet(int trackCmd, const QString& videoChannel, int strobX, int strobY, int strobW, int strobH);
+    void effectiveInv(const QString& channel, int& invAz, int& invEl) const;
     bool sendStrobePos(int strobX, int strobY);
     bool sendPidSet();
     bool sendGetSet();

@@ -1710,10 +1710,12 @@ void MainWindow::sendTrackAt(int trackCmd, int strobX, int strobY, int strobW, i
         ? QStringLiteral("Трек: выкл")
         : QString("Трек: %1  %2  строб %3,%4 %5x%6")
               .arg(trackCmd).arg(channel).arg(strobX).arg(strobY).arg(strobW).arg(strobH));
+    int invAz = 0, invEl = 0;
+    m_jetson->effectiveInv(channel, invAz, invEl);
     ui->statusBar->showMessage(
-        QString("CAPT set cmd=%1 X=%2 Y=%3 %4x%5  кадр %6x%7")
-            .arg(trackCmd).arg(strobX).arg(strobY).arg(strobW).arg(strobH)
-            .arg(m_lastFrameW).arg(m_lastFrameH), 4000);
+        QString("CAPT set %1 cmd=%2 X=%3 Y=%4 %5x%6  INV %7/%8")
+            .arg(channel).arg(trackCmd).arg(strobX).arg(strobY).arg(strobW).arg(strobH)
+            .arg(invAz).arg(invEl), 4000);
 }
 
 bool MainWindow::labelToFrame(const QPoint& labelPos, int& frameX, int& frameY) const
