@@ -2428,6 +2428,11 @@ void MainWindow::sendHatNudge()
         return;
 
     // Направления HAT инвертированы относительно экранных осей.
+    // Для ТПВ обе оси ещё раз инвертируем относительно текущего состояния.
+    if (m_displayChannel == QLatin1String("TPV")) {
+        dx = -dx;
+        dy = -dy;
+    }
     const int step = qMax(1, int(m_speedMultiplier)) / 2;
     const int x = qBound(0, m_seiStrobeX + dx * step, m_lastFrameW - 1);
     const int y = qBound(0, m_seiStrobeY + dy * step, m_lastFrameH - 1);
