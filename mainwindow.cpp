@@ -1589,24 +1589,40 @@ void MainWindow::fillBitrateCombo(bool isTpv)
     const int current = ui->comboBitrate->currentData().toInt();
     QSignalBlocker b(ui->comboBitrate);
     ui->comboBitrate->clear();
-    if (isTpv) {
-        const struct { const char* label; int bps; } list[] = {
-            {"0.3 Мбит/с", 300000},
-            {"0.5 Мбит/с", 500000},
-            {"0.8 Мбит/с", 800000},
-            {"1.0 Мбит/с", 1000000},
-            {"1.5 Мбит/с", 1500000},
-            {"2.0 Мбит/с", 2000000},
-        };
-        for (const auto& it : list)
-            ui->comboBitrate->addItem(QString::fromUtf8(it.label), it.bps);
-        ui->comboBitrate->setToolTip(QStringLiteral("Битрейт тепловизора, Мбит/с"));
-    } else {
-        const int mbpsList[] = {1, 2, 3, 4, 6, 8, 10, 12, 15, 20};
-        for (int mbps : mbpsList)
-            ui->comboBitrate->addItem(QString("%1 Мбит/с").arg(mbps), mbps * 1000000);
-        ui->comboBitrate->setToolTip(QStringLiteral("Битрейт ТВ, Мбит/с"));
+
+    QSettings s(m_configPath, QSettings::IniFormat);
+    const QString key = isTpv ? QStringLiteral("Jetson/tpv_bitrates")
+                              : QStringLiteral("Jetson/tv_bitrates");
+    const QString fallback = isTpv ? QStringLiteral("0.3,0.5,0.8,1.0,1.5,2.0")
+                                   : QStringLiteral("1,2,3,4,6,8,10,12,15,20");
+    // QSettings режет некавыченное значение по запятым: toString() даёт только первый элемент.
+    const QVariant v = s.value(key, fallback);
+    QStringList parts = v.toStringList();
+    if (parts.size() <= 1) {
+        const QString one = v.toString().trimmed();
+        parts = (one.isEmpty() ? fallback : one).split(QLatin1Char(','), Qt::SkipEmptyParts);
     }
+    for (const QString& part : parts) {
+        bool ok = false;
+        const double mbps = part.trimmed().toDouble(&ok);
+        if (!ok || mbps <= 0.0)
+            continue;
+        const int bps = qMax(1, int(mbps * 1000000.0 + 0.5));
+        const QString label = (qAbs(mbps - qRound(mbps)) < 0.001)
+                                  ? QString("%1 Мбит/с").arg(qRound(mbps))
+                                  : QString("%1 Мбит/с").arg(mbps, 0, 'f', 1);
+        ui->comboBitrate->addItem(label, bps);
+    }
+    if (ui->comboBitrate->count() == 0) {
+        for (const QString& part : fallback.split(QLatin1Char(','))) {
+            const double mbps = part.toDouble();
+            ui->comboBitrate->addItem(QString("%1 Мбит/с").arg(mbps, 0, 'g', 3),
+                                      int(mbps * 1000000.0 + 0.5));
+        }
+    }
+    ui->comboBitrate->setToolTip(isTpv
+        ? QStringLiteral("Битрейт тепловизора, Мбит/с (Jetson/tpv_bitrates)")
+        : QStringLiteral("Битрейт ТВ, Мбит/с (Jetson/tv_bitrates)"));
     // восстановить ближайшее, если значение ещё в списке
     int best = 0, bestDiff = INT_MAX;
     for (int i = 0; i < ui->comboBitrate->count(); ++i) {
